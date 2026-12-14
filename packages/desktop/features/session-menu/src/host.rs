@@ -270,6 +270,14 @@ pub trait SessionMenuHost: opencode_kernel::AppEnv + opencode_kernel::AppOverlay
     fn run_tab_menu_extra(&mut self, _uid: &str, _menu_id: &str, _tx: &mut Tx) -> bool {
         false
     }
+    // ishayu: nesting. Rows the host adds before Delete in a session row's or tab's menu.
+    fn fork_menu_extra(&self, _t: &crate::Target) -> Vec<crate::Line> {
+        Vec::new()
+    }
+    // ishayu: nesting. Runs a row [`SessionMenuHost::fork_menu_extra`] added; `false` for another id.
+    fn run_fork_menu_extra(&mut self, _t: &crate::Target, _menu_id: &str, _tx: &mut Tx) -> bool {
+        false
+    }
     /// Closes window tab `uid`.
     fn close_tab(&mut self, uid: &str, tx: &mut Tx) {
         let _ = (uid, tx);

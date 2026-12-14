@@ -393,6 +393,12 @@ fn open_with(host: &mut dyn SessionMenuHost, t: Target, at: PopupAnchor, dialog:
     if !items.is_empty() {
         items.splice(0..0, lead);
     }
+    // ishayu: nesting
+    let extra = if items.is_empty() || t.spot == Spot::Header { Vec::new() } else { host.fork_menu_extra(&t) };
+    if !extra.is_empty() {
+        let at = items.iter().rposition(|l| matches!(l, Line::Sep)).unwrap_or(items.len());
+        items.splice(at..at, std::iter::once(Line::Sep).chain(extra));
+    }
     let is_draft = t.tab(host).is_some_and(|x| x.is_draft);
     if !items.is_empty() && !is_draft && (dialog || t.spot == Spot::Tab) {
         if host.navigation_prototype() {
@@ -464,6 +470,10 @@ pub fn on_dialog<H: SessionMenuHost + 'static>(e: El, t: Target) -> El {
 /// Runs the menu item `id` on `t`.
 pub fn run(host: &mut dyn SessionMenuHost, t: &Target, id: &str, tx: &mut Tx) {
     if copy::run(host, &t.server, &t.id, id, tx) {
+        return;
+    }
+    // ishayu: nesting
+    if host.run_fork_menu_extra(t, id, tx) {
         return;
     }
     if host.run_pin_menu_extra(&t.server, &t.id, id, tx) {
