@@ -193,6 +193,7 @@ struct SessionFields {
     custom_outcome: Option<Box<str>>,
     revert: Option<Box<str>>,
     browser: BrowserGrant,
+    nest: Option<crate::model::nest::Nest>, // ishayu: nesting
 }
 
 impl Default for SessionFields {
@@ -211,6 +212,7 @@ impl Default for SessionFields {
             custom_outcome: None,
             revert: None,
             browser: BrowserGrant::Free,
+            nest: None, // ishayu: nesting
         }
     }
 }
@@ -263,7 +265,7 @@ impl SessionFields {
                 self.revert = map.next_value::<WireRevert>()?.0;
             }
             "metadata" => {
-                map.next_value::<IgnoredAny>()?;
+                self.nest = map.next_value::<crate::model::nest::WireMetadata>()?.0; // ishayu: nesting
             }
             "permissions" => {
                 self.browser = map.next_value::<WirePermissions>()?.0;
@@ -291,7 +293,7 @@ impl SessionFields {
             agent: self.agent,
             created: self.time.created,
             outcome: self.outcome,
-            cold: SessionCold::pack(self.revert, self.custom_outcome, self.time.archived),
+            cold: crate::model::nest::with_nest(SessionCold::pack(self.revert, self.custom_outcome, self.time.archived), self.nest), // ishayu: nesting
             browser: self.browser,
         }
     }

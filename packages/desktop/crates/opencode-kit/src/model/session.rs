@@ -47,11 +47,13 @@ pub struct SessionRare {
     pub revert: Option<Box<str>>,
     /// Fallback string when [`SessionInfo::outcome`] is [`SessionOutcome::Custom`].
     pub custom_outcome: Option<Box<str>>,
+    /// ishayu: nesting. `metadata.nest` (`super::nest`).
+    pub nest: Option<Box<super::nest::Nest>>,
 }
 
 impl SessionRare {
     pub const fn is_empty(&self) -> bool {
-        self.revert.is_none() && self.custom_outcome.is_none()
+        self.revert.is_none() && self.custom_outcome.is_none() && self.nest.is_none() // ishayu: nesting
     }
 
     pub fn pack(revert: Option<Box<str>>, custom_outcome: Option<Box<str>>) -> Option<Box<Self>> {
@@ -61,6 +63,7 @@ impl SessionRare {
             Some(Box::new(Self {
                 revert,
                 custom_outcome,
+                nest: None, // ishayu: nesting
             }))
         }
     }
@@ -147,7 +150,7 @@ impl Clone for SessionInfo {
 
 #[cfg(target_pointer_width = "64")]
 const _: () = {
-    assert!(size_of::<SessionRare>() == 32);
+    assert!(size_of::<SessionRare>() == 40); // ishayu: nesting (upstream 32)
     assert!(size_of::<SessionCold>() == 16);
     assert!(size_of::<SessionInfo>() == 136);
 };
