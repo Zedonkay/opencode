@@ -280,6 +280,7 @@ impl App {
     /// motion enabled, switches pages first and smoothly collapses the tab row once settled;
     /// inactive sidebar tabs animate out on this frame.
     pub fn close_tab_animated(&mut self, key: &str, tx: &mut Tx) {
+        if crate::shell::nesting::close::tab(self, key, tx) { return; } // ishayu: close archives
         let Some(uid) = self.tab(key).map(Tab::uid) else { return };
         let shown = self.current_tab().as_deref() == Some(uid.as_str());
         if shown && self.animate_sidebar_tabs() {

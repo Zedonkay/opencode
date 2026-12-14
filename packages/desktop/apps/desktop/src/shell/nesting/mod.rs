@@ -2,12 +2,13 @@
 //! Customize sidebar (`packages/desktop/FORK.md`). The data is the session's `metadata.nest`
 //! (`opencode_kit::model::nest`, shared with the `session-nesting` server plugin); this is the
 //! app half: the parent the sidebar shows, the right-click rows (`menu`), dragging a session onto
-//! another project (`drag`), the server writes behind both (`ops`) and archiving a session with the
-//! sessions nested under it (`archive`).
+//! another project (`drag`), the server writes behind both (`ops`), archiving a session with the
+//! sessions nested under it (`archive`) and closing a session tab archiving it (`close`).
 //!
-//! Upstream files reach in here only through lines marked `// ishayu: nesting`.
+//! Upstream files reach in here only through lines marked `// ishayu: nesting` (or `// ishayu: close archives`).
 
 pub(crate) mod archive;
+pub(crate) mod close;
 pub(crate) mod drag;
 pub(crate) mod menu;
 mod ops;

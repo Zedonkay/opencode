@@ -590,6 +590,7 @@ impl App {
     /// pass, and navigates once to a surviving tab (or Home) if the active tab was among them.
     pub fn close_tabs_bulk(&mut self, keys: &[String], tx: &mut Tx) {
         if keys.is_empty() { return; }
+        if crate::shell::nesting::close::tabs(self, keys, tx) { return; } // ishayu: close archives
         tx.instant();
         let removed: std::collections::HashSet<&str> = keys.iter().map(String::as_str).collect();
         let indices: Vec<usize> = self.tabs.iter().enumerate().filter(|(_, t)| removed.contains(t.uid().as_str())).map(|(i, _)| i).collect();
@@ -646,6 +647,7 @@ impl App {
         let visible: std::collections::BTreeSet<_> = crate::servers::registry::visible(self).into_iter().map(|e| e.key()).collect();
         let hidden = crate::projects::home::hidden();
         let Some(entry) = self.gestures.closed.take_skip(&self.tabs, target, |e| hidden.contains(&e.tab.server) && !visible.contains(&e.tab.server)) else { return };
+        let Some(entry) = crate::shell::nesting::close::reopened(self, entry, tx) else { return }; // ishayu: close archives
         let (tab, uid) = self.insert_closed_entry(entry, append, true, true);
         if !append && self.animate_sidebar_tabs() { crate::tabs::strip_motion::mark_coming(self, &uid, tx); }
         // A draft comes back with what it held (its words and the rest stayed parked).

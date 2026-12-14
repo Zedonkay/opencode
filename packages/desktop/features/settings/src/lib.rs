@@ -104,6 +104,8 @@ pub struct Settings {
     pub tab_grouping: TabGrouping,
     /// One side panel open state for every session tab instead of one per tab (`general.sharedSidePanel`, #64950).
     pub shared_side_panel: bool,
+    /// ishayu: close archives. Closing a session tab archives its session (`rune.settings` `closeArchives`, on by default).
+    pub close_archives: bool,
     /// Questions answer from the composer instead of Classic (Desktop's `general.questionComposer`,
     /// Settings › Experimental › New question UI, `opencode#68047`), on by default in every build.
     pub question_composer: Option<bool>,
@@ -233,6 +235,7 @@ impl Default for Settings {
             navigation: Navigation::default(),
             tab_grouping: TabGrouping::default(),
             shared_side_panel: false,
+            close_archives: true, // ishayu: close archives
             question_composer: None,
             tab_groups: None,
             sidebar_sections: None,
@@ -339,6 +342,7 @@ impl Settings {
         m.insert("navigation".into(), json!(self.navigation.name()));
         m.insert("tabGrouping".into(), json!(self.tab_grouping.name()));
         m.insert("sharedSidePanel".into(), json!(self.shared_side_panel));
+        m.insert("closeArchives".into(), json!(self.close_archives)); // ishayu: close archives
         m.insert("terminal".into(), json!({ "optionAsMeta": self.terminal_option_meta, "marks": self.terminal_marks, "leaderKey": self.terminal_leader_key }));
         m.insert("language".into(), json!(self.language));
         m.insert("workspaces".into(), json!({ "startIn": self.start_in.name(), "worktree": self.worktree.name(), "lastUsed": self.last_used }));
@@ -403,6 +407,7 @@ impl Settings {
             navigation: Navigation::parse(appearance_or("navigation")),
             tab_grouping: TabGrouping::parse(appearance_or("tabGrouping")),
             shared_side_panel: v["sharedSidePanel"].as_bool().unwrap_or(false),
+            close_archives: v["closeArchives"].as_bool().unwrap_or(true), // ishayu: close archives
             question_composer: v["questionComposer"].as_bool(),
             tab_groups: v["tabGroups"].as_bool(),
             sidebar_sections: v["sidebarSections"].as_bool(),

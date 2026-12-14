@@ -123,6 +123,11 @@ impl Trail {
         self.done.last().map(|b| (b.toast, b.sessions.len()))
     }
 
+    /// ishayu: close archives. The toast of the batch ⌘Z can still bring `session` back in.
+    pub fn holding(&self, session: &Archived) -> Option<u64> {
+        self.done.iter().rev().find(|b| b.sessions.iter().any(|(s, _)| s == session)).map(|b| b.toast)
+    }
+
     /// Clock timestamp of the newest undoable or redoable archive batch at `now`.
     pub fn latest_at(&self, redo: bool, now: f64) -> Option<f64> {
         if redo {

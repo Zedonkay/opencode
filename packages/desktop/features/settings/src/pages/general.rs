@@ -172,6 +172,9 @@ pub(crate) const MAIN_PREFERENCES: &[PreferenceRow] = &[
     // Moved below Follow-up behavior (`packages/app/src/settings/general/general.tsx:327-337`, `opencode#67951`).
     gen_switch("settings-shared-side-panel", "shared-side-panel-switch", key!("settings.general.row.sharedSidePanel.title"), key!("settings.general.row.sharedSidePanel.description"), |s| s.shared_side_panel, |x, on| x.shared_side_panel = on)
         .keywords("right side panel review sidebar persist keep open sessions switch"),
+    // ishayu: close archives (`apps/desktop/src/shell/nesting/close.rs`).
+    gen_switch("settings-close-archives", "close-archives-switch", key!("rune.settings.general.row.closeArchives.title"), key!("rune.settings.general.row.closeArchives.description"), |s| s.close_archives, |x, on| x.close_archives = on)
+        .keywords("close tab archive session sidebar stop"),
     // `QuestionSubmitKeySetting` (`settings/general/general.tsx:140-168`): only shown for Classic
     // question UI; the New question UI always sends with Enter (`general.tsx:339-341`, `opencode#68047`).
     gen_select(

@@ -238,6 +238,16 @@ pub fn pressed(s: &mut App, toast: u64, tx: &mut Tx) {
     run(s, what, toast, tx);
 }
 
+/// ishayu: close archives. Brings back the batch holding `session`, as its toast's Undo does,
+/// whether or not the toast still shows (`shell::nesting::close::reopened`). Whether it held it.
+pub(crate) fn undo_archive_of(s: &mut App, session: &Archived, tx: &mut Tx) -> bool {
+    let Some(toast) = s.composer_ext.undos.trail.holding(session) else { return false };
+    let Some(archive_trail::Effect::Unarchive(batch)) = s.composer_ext.undos.trail.step(archive_trail::Event::UndoPressed { toast }) else { return false };
+    dismiss_offer(s, toast);
+    restore(s, batch, tx);
+    true
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
     Archive,

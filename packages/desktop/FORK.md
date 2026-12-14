@@ -8,7 +8,7 @@ nesting and moving sessions between projects to the desktop app's **Customize** 
 
 Upstream `dev` is merged into `ishayu` regularly, so the fork keeps its code in new files and
 touches upstream files only with small hook lines marked `// ishayu: nesting`
-(`git grep -n "ishayu: nesting"` lists them all).
+(`git grep -n "ishayu: "` lists them all; close-archives hooks say `// ishayu: close archives`).
 
 ## What it adds
 
@@ -49,6 +49,21 @@ touches upstream files only with small hook lines marked `// ishayu: nesting`
   the list lands, the app now reads every open tab's missing session; until then the tab's menu still offers
   Archive, which archives on the server and closes the tab (no undo for that case).
 
+- **Closing a tab archives the session** (Settings › General › *Closing a tab archives the session*, on by
+  default; `rune.settings` `closeArchives`). Every close a person makes on a session tab (the tab's ×, middle
+  click, ⌘W / ⌥⌘W, the tab menu's Close / Close Others / Close to the Right, the narrow drawer's ×, closing a
+  section, tab group or selection of tabs) stops the session if it is running (`Write::Interrupt`, the Stop
+  button's request) and archives it with the sessions nested under it, through the same path as Archive
+  (`nesting::archive::tree`): it leaves the sidebar, its tab closes, and the "N sessions archived" toast or ⌘Z
+  restores it (undo doesn't restart the run). **⇧⌘T** / Recently closed on such a tab undoes the archive batch
+  that holds it (as ⌘Z would, its tab back in place and shown); after a relaunch, when ⌘Z no longer has the
+  batch, it unarchives that session alone and reopens its tab. Not archived, closed as upstream: drafts, tabs
+  whose session the window doesn't know or that is already archived, plain subagents (never their parent), the
+  Inbox layout (it archives already), a pinned session's middle click (it unpins), and every close made as a
+  side effect (quit, closing a window or project, switching navigation or servers, plugins): those call
+  `App::close_tab` directly, which is not hooked. If the archive can't be sent (no writer, read-only server)
+  the tab just closes.
+
 ## Metadata contract (shared with the server plugin)
 
 ```
@@ -82,6 +97,7 @@ New (all the logic):
 | `apps/desktop/src/shell/nesting/drag.rs` | row drag source, project-section drop targets and their highlight state machine |
 | `apps/desktop/src/shell/nesting/ops.rs` | the server writes (nest, move with descendants) |
 | `apps/desktop/src/shell/nesting/archive.rs` | Archive with the sessions nested under it (menu row and Customize selection bar) |
+| `apps/desktop/src/shell/nesting/close.rs` | closing a session tab archives it (single and bulk closes), ⇧⌘T undoing that archive |
 | `scripts/ishayu-mac.sh` | macOS build + install of the fork |
 | `FORK.md` | this file |
 
@@ -104,10 +120,19 @@ Upstream files touched (hook lines only):
 | `apps/desktop/src/shell/view/sidebar/selection/actions.rs` | the selection bar's Archive goes through `nesting::archive::selected`; Unarchive takes all but plain subagents |
 | `apps/desktop/src/shell/view/sidebar/customized.rs` | (also) every Customize row is archivable in multi-select |
 | `apps/desktop/src/session/events/mod.rs` | applies `session.metadata.updated` |
+| `apps/desktop/src/shell/tabs/strip_motion.rs` | `close_tab_animated` (×, middle click, ⌘W, tab menu Close/Others/Right) goes through `nesting::close::tab` (`// ishayu: close archives`) |
+| `apps/desktop/src/shell/tabs/actions.rs` | `close_tabs_bulk` goes through `nesting::close::tabs`; `reopen_closed` (⇧⌘T, Recently closed) through `nesting::close::reopened` |
+| `apps/desktop/src/shell/narrow.rs` | the narrow drawer's tab × goes through `nesting::close::tab` |
+| `apps/desktop/src/session/composer/undo.rs` | `undo_archive_of`: undo the archive batch holding a session, as its toast's Undo |
+| `apps/desktop/src/session/inbox/trail.rs` | `Trail::holding`: the batch holding a session |
+| `features/settings/src/lib.rs` | `Settings::close_archives` (`closeArchives`, default on) |
+| `features/settings/src/pages/general.rs` | the General switch row |
+| `crates/opencode-i18n/locales/rune/en.json` | its title and description (`rune.settings.general.row.closeArchives.*`, English only) |
 | `apps/desktop/src/session/events/incoming.rs` | a re-read session whose `nest` changed counts as changed; when the session list lands, open tabs whose session it lacks are read (`nesting::load_open_tabs`) |
 
 Like upstream, the fork has no automated tests (`AGENTS.md` › No tests); `scripts/arch-check.sh` passes.
-Strings in the new menu rows and toasts are plain English, not `opencode_i18n` keys.
+Strings in the new menu rows and toasts are plain English, not `opencode_i18n` keys; the settings row needs
+keys (`PreferenceRow` takes `opencode_i18n::Key`), so it has two English-only keys in `rune/en.json`.
 
 ## Build channel (why the fork must set one)
 

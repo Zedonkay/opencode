@@ -14,7 +14,7 @@ use crate::undo::By;
 
 /// What archiving `id` archives: `id`, then the sessions the sidebar shows nested under it that
 /// aren't plain subagents, none already archived.
-fn group(s: &App, id: &str) -> Vec<String> {
+pub(super) fn group(s: &App, id: &str) -> Vec<String> {
     let sessions = rune::Tracked::untracked(&s.sessions);
     let mut children: FxHashMap<&str, Vec<&opencode_kit::model::SessionInfo>> = FxHashMap::default();
     for info in sessions.iter().filter(|i| !i.is_archived()) {

@@ -272,6 +272,7 @@ impl NarrowHost for App {
     }
 
     fn close_tab(&mut self, uid: &str, tx: &mut Tx) {
+        if crate::shell::nesting::close::tab(self, uid, tx) { return; } // ishayu: close archives
         App::close_tab(self, uid, tx);
     }
 
