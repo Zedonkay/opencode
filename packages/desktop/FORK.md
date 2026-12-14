@@ -58,7 +58,7 @@ New (all the logic):
 
 | File | What |
 | --- | --- |
-| `crates/opencode-kit/src/model/nest.rs` | `Nest`/`NestMode`, parsing (`Value` and streaming), `SessionInfo::{nest, set_nest, display_parent, plain_subagent, detached_nest}`, `descendants`, `would_cycle`, `candidates`, read-modify-write `Server::set_nest`, unit tests |
+| `crates/opencode-kit/src/model/nest.rs` | `Nest`/`NestMode`, parsing (`Value` and streaming), `SessionInfo::{nest, set_nest, display_parent, plain_subagent, detached_nest}`, `descendants`, `would_cycle`, `candidates`, read-modify-write `Server::set_nest` |
 | `apps/desktop/src/shell/nesting/mod.rs` | effective parent for the sidebar, stamp hashing, `session.metadata.updated` |
 | `apps/desktop/src/shell/nesting/menu.rs` | the right-click rows and what they run |
 | `apps/desktop/src/shell/nesting/drag.rs` | row drag source, project-section drop targets and their highlight state machine |
@@ -84,9 +84,7 @@ Upstream files touched (hook lines only):
 | `apps/desktop/src/session/events/mod.rs` | applies `session.metadata.updated` |
 | `apps/desktop/src/session/events/incoming.rs` | a re-read session whose `nest` changed counts as changed |
 
-Known guardrail difference: `scripts/arch-check.sh` (rule 7, no tests) flags the `#[cfg(test)]`
-module in `model/nest.rs`; the fork keeps those unit tests on purpose
-(`cargo test -p opencode-kit --lib nest`). Delete the module if you need a clean guardrail run.
+Like upstream, the fork has no automated tests (`AGENTS.md` › No tests); `scripts/arch-check.sh` passes.
 Strings in the new menu rows and toasts are plain English, not `opencode_i18n` keys.
 
 ## Build channel (why the fork must set one)
@@ -148,5 +146,5 @@ Coexisting with the official app:
 cd packages/desktop
 cargo check -p opencode-desktop
 cargo clippy -p opencode-desktop -p opencode-kit -p opencode-feature-session-menu
-cargo test -p opencode-kit --lib nest
+bash scripts/arch-check.sh
 ```
