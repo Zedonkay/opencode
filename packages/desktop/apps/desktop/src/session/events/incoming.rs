@@ -305,6 +305,7 @@ pub(crate) fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
                 s.started(info, tx);
             }
             resync::on_sessions_landed(s, &pre_list, epoch, tx);
+            crate::shell::nesting::load_open_tabs(s); // ishayu: nesting
         }
         Incoming::Info(mut info) => {
             let sid = info.id.clone();

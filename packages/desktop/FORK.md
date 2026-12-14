@@ -44,6 +44,11 @@ touches upstream files only with small hook lines marked `// ishayu: nesting`
   between its section's header and footer (`view::tab_strip::grouped_strip`); changing that would
   mean editing the strip's drag machine upstream.
 
+- **Restored tabs.** The session list holds only the newest top-level sessions, so a restored tab of a
+  subagent or an older session was unknown: its menu had no Archive/nesting and Rename/Delete were off. When
+  the list lands, the app now reads every open tab's missing session; until then the tab's menu still offers
+  Archive, which archives on the server and closes the tab (no undo for that case).
+
 ## Metadata contract (shared with the server plugin)
 
 ```
@@ -99,7 +104,7 @@ Upstream files touched (hook lines only):
 | `apps/desktop/src/shell/view/sidebar/selection/actions.rs` | the selection bar's Archive goes through `nesting::archive::selected`; Unarchive takes all but plain subagents |
 | `apps/desktop/src/shell/view/sidebar/customized.rs` | (also) every Customize row is archivable in multi-select |
 | `apps/desktop/src/session/events/mod.rs` | applies `session.metadata.updated` |
-| `apps/desktop/src/session/events/incoming.rs` | a re-read session whose `nest` changed counts as changed |
+| `apps/desktop/src/session/events/incoming.rs` | a re-read session whose `nest` changed counts as changed; when the session list lands, open tabs whose session it lacks are read (`nesting::load_open_tabs`) |
 
 Like upstream, the fork has no automated tests (`AGENTS.md` › No tests); `scripts/arch-check.sh` passes.
 Strings in the new menu rows and toasts are plain English, not `opencode_i18n` keys.

@@ -32,6 +32,18 @@ pub(crate) fn shown_parent<'a>(s: &App, info: &'a SessionInfo) -> Option<&'a str
     s.session_untracked(parent).is_some_and(|p| !p.is_archived() && p.project == info.project).then_some(parent)
 }
 
+/// Asks for the session of every open tab on the window's server that its list doesn't hold. The
+/// list is only the newest top-level sessions, so a restored tab of a subagent or an older session
+/// otherwise stays unknown, and its menu has no Archive, nesting, Rename or Delete until opened.
+pub(crate) fn load_open_tabs(s: &App) {
+    let here = crate::servers::runtime::active(s);
+    for t in rune::Tracked::untracked(&s.tabs).iter().filter(|t| !t.is_draft() && t.server == *here) {
+        if s.session_untracked(&t.id).is_none() {
+            s.fetch_info(&t.id);
+        }
+    }
+}
+
 /// Every session's `nest` into a sidebar stamp, so nesting, detaching and switching modes rebuild it.
 pub(crate) fn hash_nests(sessions: &[SessionInfo], h: &mut impl Hasher) {
     for info in sessions {

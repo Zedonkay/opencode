@@ -37,6 +37,11 @@ fn session<'a>(s: &'a App, t: &Target) -> Option<&'a SessionInfo> {
     s.session_untracked(&t.id)
 }
 
+/// A row or tab on the window's server whose session the window hasn't loaded.
+fn unloaded(s: &App, t: &Target) -> bool {
+    t.spot != Spot::Header && !t.id.is_empty() && t.server == *crate::servers::runtime::active(s) && s.session_untracked(&t.id).is_none()
+}
+
 fn short(title: String) -> String {
     if title.chars().count() <= TITLE_CHARS {
         return title;
@@ -55,7 +60,10 @@ fn candidates<'a>(s: &'a App, info: &SessionInfo) -> Vec<&'a SessionInfo> {
 }
 
 pub(crate) fn lines(s: &App, t: &Target) -> Vec<Line> {
-    let Some(info) = session(s, t) else { return Vec::new() };
+    let Some(info) = session(s, t) else {
+        // Not loaded yet (a restored tab of a subagent or an older session): Archive still works.
+        return if unloaded(s, t) { vec![Line::Extra(Item::new(ARCHIVE, "Archive"))] } else { Vec::new() };
+    };
     let mut out = Vec::new();
     let parents = candidates(s, info);
     if parents.is_empty() {
@@ -100,7 +108,12 @@ pub(crate) fn run(s: &mut App, t: &Target, id: &str, tx: &mut Tx) -> bool {
     if !id.starts_with("ishayu-") {
         return false;
     }
-    let Some(info) = session(s, t) else { return true };
+    let Some(info) = session(s, t) else {
+        if id == ARCHIVE && unloaded(s, t) {
+            super::archive::unloaded(s, &t.id, tx);
+        }
+        return true;
+    };
     let sid = info.id.to_string();
     if let Some(rest) = id.strip_prefix(NEST) {
         let Some((mode, parent)) = rest.split_once(':') else { return true };

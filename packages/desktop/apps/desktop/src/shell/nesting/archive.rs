@@ -57,3 +57,18 @@ pub(crate) fn selected(s: &mut App, id: &str, tx: &mut Tx) {
         s.archive_session(id, tx);
     }
 }
+
+/// Archive for a session the window hasn't loaded: the server archives it, its tab closes, and
+/// its info is read back so the lists catch up. No undo entry: there is no row to put back.
+pub(crate) fn unloaded(s: &mut App, id: &str, tx: &mut Tx) {
+    let here = crate::servers::runtime::active(s).clone();
+    if !s.write(opencode_kit::client::Write::Archive(id.to_owned())) {
+        crate::status_toast::fail(s, "Couldn't archive the session", "The server didn't take the request.");
+        return;
+    }
+    let tabs: Vec<String> = s.tabs.iter().filter(|t| t.is(&here, id) && !t.is_draft()).map(crate::tabs::Tab::uid).collect();
+    for uid in tabs {
+        App::close_tab_animated(s, &uid, tx);
+    }
+    s.fetch_info(id);
+}
