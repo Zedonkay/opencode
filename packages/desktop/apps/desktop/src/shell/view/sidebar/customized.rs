@@ -64,7 +64,7 @@ fn gather(s: &App, show_subagents: bool) -> (Vec<Row>, Vec<Item<'_>>) {
         return (rows, items);
     }
     for info in rune::Tracked::untracked(&s.sessions).iter().filter(|i| !i.is_archived() && !crate::view::is_automation(&i.title)) {
-        if info.parent.is_some() && !show_subagents {
+        if info.plain_subagent() && !show_subagents { // ishayu: nesting
             continue;
         }
         let key = super::state::key(here.as_str(), &info.id);
@@ -73,7 +73,7 @@ fn gather(s: &App, show_subagents: bool) -> (Vec<Row>, Vec<Item<'_>>) {
         }
         let project = s.project_for_session(info);
         let active = !s.settings_open() && *s.route == Route::here(info.id.to_string());
-        if info.parent.is_some()
+        if info.plain_subagent() // ishayu: nesting
             && !active
             && s.ancestors(&info.id).skip(1).any(|a| s.session_untracked(a).is_some_and(|p| p.is_archived()))
         {
@@ -89,7 +89,7 @@ fn gather(s: &App, show_subagents: bool) -> (Vec<Row>, Vec<Item<'_>>) {
             project: project.map(|p| p.id.clone()),
             open: false,
             active,
-            parent: info.parent.as_deref().map(|p| super::state::key(here.as_str(), p)),
+            parent: crate::shell::nesting::shown_parent(s, info).map(|p| super::state::key(here.as_str(), p)), // ishayu: nesting
             status: m::status_of(s.session_row_status(info)),
             updated: s.recent_page.active_ms(info),
             created: info.created,
@@ -172,7 +172,8 @@ fn build_view(s: &App, server_count: usize) -> (Vec<Row>, Vec<Item<'_>>, Vec<Gro
     // returns with it.
     let grouping = if server_count > 1 || !st.grouping.by_server() { st.grouping } else { Grouping::Project };
     let (rows, items) = gather(s, st.show.subagents);
-    let groups = m::view(&rows, &ViewState { grouping, ordering: st.ordering, show: st.show, filters: &st.filters, collapsed: &st.collapsed });
+    // ishayu: nesting. `gather` already left out the subagents Show subagents hides; the user's nested sessions stay.
+    let groups = m::view(&rows, &ViewState { grouping, ordering: st.ordering, show: m::Show { subagents: true, ..st.show }, filters: &st.filters, collapsed: &st.collapsed });
     (rows, items, groups)
 }
 
@@ -420,14 +421,14 @@ impl Ctx<'_, '_> {
             if let Some((g, section)) = plan.header {
                 // A leaf group's 28 pt row, or a section's 24 pt title 8 under what is above it.
                 let h = if !section { 28.0 } else if n == 0 { 24.0 } else { 32.0 };
-                parts.push((format!("head-{}", plan.key), indices.len(), self.header(g, section, n == 0), h));
+                parts.push((format!("head-{}", plan.key), indices.len(), crate::shell::nesting::drag::target(self.s, self.p, Some(g), self.header(g, section, n == 0)), h)); // ishayu: nesting
             }
             bare.extend(plan.tabs.iter().map(|_| plan.hide_avatars));
             labels.extend(plan.tabs.iter().map(|&tab_idx| self.tab_label(tab_idx)));
             indices.extend(&plan.tabs);
             let (rows, h) = self.after(plan);
             if !rows.is_empty() {
-                parts.push((format!("foot-{}", plan.key), indices.len(), col().key(format!("cz-foot-{}", plan.key)).w_full().gap(3.0).children(rows), h));
+                parts.push((format!("foot-{}", plan.key), indices.len(), crate::shell::nesting::drag::target(self.s, self.p, plan.header.map(|(g, _)| g), col().key(format!("cz-foot-{}", plan.key)).w_full().gap(3.0).children(rows)), h)); // ishayu: nesting
             }
         }
         // No open tab: the headers and rows alone, as the list's rows.

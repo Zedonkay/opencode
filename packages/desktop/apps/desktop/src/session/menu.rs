@@ -226,6 +226,16 @@ impl SessionMenuHost for App {
         crate::tabs::groups::run_tab_menu(self, uid, menu_id, tx)
     }
 
+    // ishayu: nesting
+    fn fork_menu_extra(&self, t: &Target) -> Vec<crate::session_menu::Line> {
+        crate::shell::nesting::menu::lines(self, t)
+    }
+
+    // ishayu: nesting
+    fn run_fork_menu_extra(&mut self, t: &Target, menu_id: &str, tx: &mut Tx) -> bool {
+        crate::shell::nesting::menu::run(self, t, menu_id, tx)
+    }
+
     fn close_tab(&mut self, uid: &str, tx: &mut Tx) {
         App::close_tab_animated(self, uid, tx);
     }

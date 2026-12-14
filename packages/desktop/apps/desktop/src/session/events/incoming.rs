@@ -341,7 +341,8 @@ pub(crate) fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
                         || old.archived() != info.archived()
                         || old.browser != info.browser
                         || old.model != info.model
-                        || old.agent != info.agent;
+                        || old.agent != info.agent
+                        || old.nest() != info.nest(); // ishayu: nesting
                     let cost_changed = old.cost.to_bits() != info.cost.to_bits();
                     let any = meta || cost_changed || !crate::session_cost::session_info_eq(old, &info);
                     if any {

@@ -119,6 +119,7 @@ pub(super) fn session_row(s: &App, p: &Pal, key: String, r: SessionRow) -> El {
         if highlighted {
             row = row.fill(p.pressed);
         }
+        row = crate::shell::nesting::drag::source(row, server, id); // ishayu: nesting
         row.on_secondary_press(move |s: &mut App, press: rune::PointerPress, tx: &mut Tx| {
             if super::selection::handle_context_menu(s, &sel_ctx, press, tx) {
                 return;

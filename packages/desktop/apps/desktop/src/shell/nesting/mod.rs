@@ -1,0 +1,54 @@
+//! ishayu fork: nesting sessions under other sessions and moving them between projects from the
+//! Customize sidebar (`packages/desktop/FORK.md`). The data is the session's `metadata.nest`
+//! (`opencode_kit::model::nest`, shared with the `session-nesting` server plugin); this is the
+//! app half: the parent the sidebar shows, the right-click rows (`menu`), dragging a session onto
+//! another project (`drag`) and the server writes behind both (`ops`).
+//!
+//! Upstream files reach in here only through lines marked `// ishayu: nesting`.
+
+pub(crate) mod drag;
+pub(crate) mod menu;
+mod ops;
+
+use std::hash::{Hash, Hasher};
+
+use opencode_kit::model::SessionInfo;
+use opencode_kit::model::nest::Nest;
+use serde_json::Value;
+
+use crate::App;
+
+/// The parent the Customize sidebar shows `info` under: its [`SessionInfo::display_parent`], or
+/// the top level when the user's chosen parent isn't listed, is archived or now belongs to another
+/// project, where the sidebar couldn't show the session under it (the server's own parent keeps
+/// upstream's behaviour).
+pub(crate) fn shown_parent<'a>(s: &App, info: &'a SessionInfo) -> Option<&'a str> {
+    let parent = info.display_parent()?;
+    if info.nest().is_none() {
+        return Some(parent);
+    }
+    s.session_untracked(parent).is_some_and(|p| !p.is_archived() && p.project == info.project).then_some(parent)
+}
+
+/// Every session's `nest` into a sidebar stamp, so nesting, detaching and switching modes rebuild it.
+pub(crate) fn hash_nests(sessions: &[SessionInfo], h: &mut impl Hasher) {
+    for info in sessions {
+        if let Some(nest) = info.nest() {
+            (info.id.as_str(), nest).hash(h);
+        }
+    }
+}
+
+/// `session.metadata.updated`: keeps the session's `nest` in step with the server.
+pub(crate) fn on_event(s: &mut App, ty: &str, data: &Value, sid: &str) -> bool {
+    if ty != "session.metadata.updated" {
+        return false;
+    }
+    let Some(idx) = s.session_index(sid) else { return false };
+    let nest = Nest::parse(&data["metadata"]["nest"]);
+    if rune::Tracked::untracked(&s.sessions)[idx].nest() == nest.as_ref() {
+        return false;
+    }
+    s.write_session_meta_at(idx, |i| i.set_nest(nest));
+    true
+}

@@ -327,6 +327,7 @@ impl App {
             self.write_session_meta_at(idx, |s| s.title = Box::from(title));
             done.renamed = true;
         }
+        done.info |= crate::shell::nesting::on_event(self, ty, data, sid); // ishayu: nesting
         // The session runs in another folder now, and maybe another project (`session.moved` in
         // `packages/client/src/solid/data.ts`): its header, its panels and its location card follow.
         if ty == "session.moved" && let Some(directory) = data["location"]["directory"].as_str() && let Some(idx) = self.session_index(sid) {

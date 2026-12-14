@@ -443,6 +443,7 @@ pub(super) fn stamp(s: &App, surface: NavSurface) -> (u8, u64, u64) {
                 (sid, proj).hash(&mut h);
             }
         }
+        crate::shell::nesting::hash_nests(sessions, &mut h); // ishayu: nesting
         let digest = h.finish();
         cache.key = key;
         cache.lineage = lineage;
