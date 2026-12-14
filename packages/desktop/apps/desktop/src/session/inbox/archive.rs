@@ -16,10 +16,19 @@ impl App {
 
     /// [`Self::archive_session`], made `by` a person or by ⇧⌘Z redoing an undone archive.
     pub(crate) fn archive_session_as(&mut self, id: &str, by: crate::undo::By, tx: &mut Tx) {
+        // Only root sessions archive; subagents follow their root.
+        // ishayu: nesting. So do subagents the sidebar shows on their own (detached or nested by the user), and any ⇧⌘Z archives again.
+        if self.session(id).is_none_or(|s| s.plain_subagent() && by == crate::undo::By::Person) { // ishayu: nesting
+            return;
+        }
+        self.archive_any_session(id, by, tx); // ishayu: nesting
+    }
+
+    /// ishayu: nesting. [`Self::archive_session_as`] for any session, a subagent too (`shell::nesting::archive`).
+    pub(crate) fn archive_any_session(&mut self, id: &str, by: crate::undo::By, tx: &mut Tx) {
         let now = *self.now_ms;
         let here = crate::servers::runtime::active(self).clone();
-        // Only root sessions archive; subagents follow their root.
-        if self.session(id).is_none_or(|s| s.parent.is_some()) {
+        if self.session(id).is_none() { // ishayu: nesting
             return;
         }
         // Capture the pre-archive inbox row order before marking the session archived (`opencode#66558`).
@@ -79,7 +88,7 @@ impl App {
 
     /// Moves an archived root session to the front of the archived list (`inbox-archive.ts`, `opencode#67546`).
     pub(crate) fn inbox_file(&mut self, info: SessionInfo) {
-        if info.parent.is_some() { return; }
+        if info.plain_subagent() { return; } // ishayu: nesting (a detached or user-nested subagent files too)
         let here = crate::servers::runtime::active(self).clone();
         let id_owned = info.id.to_string();
         self.hide_home_project_sessions(&here, std::slice::from_ref(&id_owned));

@@ -233,7 +233,7 @@ pub(super) fn visible_entries(s: &App) -> Vec<VisibleEntry> {
                 session_id: Some(info.id.to_string()),
                 tab_uid: None,
                 active: rows[i].active,
-                archivable: info.parent.is_none(),
+                archivable: true, // ishayu: nesting (subagents too: `shell::nesting::archive`)
             });
         }
     };

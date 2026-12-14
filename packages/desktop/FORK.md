@@ -23,6 +23,19 @@ touches upstream files only with small hook lines marked `// ishayu: nesting`
     user-nested session visible when View options › Show subagents is off (only real, non-detached
     subagents follow that setting). A user-chosen parent that is not listed, archived or now in
     another project shows the session at the top level instead.
+- **Archive, cascading.** **Archive** in the right-click menu of a session row or an open tab (any
+  non-archived session on the window's server, subagents included), and the Customize selection
+  bar's Archive (which can now select subagents), archive the session and every session shown
+  nested under it (`shell::nesting::archive`). Each goes through upstream's archive
+  (`App::archive_any_session`, the body of `archive_session_as` without its root-only guard): it
+  leaves the list and its tab at once, a refusal puts it back, and they all join one undo batch, so
+  the "N sessions archived" toast's Undo or one ⌘Z restores the whole group (⇧⌘Z archives it again).
+  Plain subagents under the group are not archived themselves: as upstream's, they hide with their
+  archived parent (`customized::gather`) and come back with it. Upstream's own archive now also
+  takes a detached or user-nested subagent, and those are filed in the Archived list (`inbox_file`)
+  and can be unarchived from a selection. Limitation: the server's archived page is fetched with
+  `parentID=null`, so an archived subagent drops out of the Archived list (Inbox layout, New
+  navigation) after a reload; while its batch is kept, Undo or ⌘Z still bring it back.
 - **Moving between projects.** Drag a session row onto another project's section (its header or
   its rows): the section lights up and the drop moves the session, and every session nested under
   it, to that project's folder (`POST /api/session/:id/move`). Same server only (the window's).
@@ -46,8 +59,8 @@ server parent and removes `nest` otherwise; Re-attach removes `nest`.
 
 Design note: `SessionInfo::parent` stays the server's `parentID`. The rest of the app reads it as
 "is a subagent" (archive and its cascades, delete, notifications, sounds, inbox, cost roll-ups, the
-composer's agent picker, title generation, recent-list pruning), so only the Customize sidebar uses
-the effective parent (`SessionInfo::display_parent`, `shell::nesting::shown_parent`). `nest` lives
+composer's agent picker, title generation, recent-list pruning), so only the Customize sidebar (and
+the fork's archive, which archives what it shows nested) uses the effective parent (`SessionInfo::display_parent`, `shell::nesting::shown_parent`). `nest` lives
 in the boxed `SessionRare` (no cost for sessions without one) and is parsed by both session
 decoders; `session.metadata.updated` events and session re-reads keep it current, and the sidebar
 stamp hashes it so a change redraws the sidebar.
@@ -63,6 +76,7 @@ New (all the logic):
 | `apps/desktop/src/shell/nesting/menu.rs` | the right-click rows and what they run |
 | `apps/desktop/src/shell/nesting/drag.rs` | row drag source, project-section drop targets and their highlight state machine |
 | `apps/desktop/src/shell/nesting/ops.rs` | the server writes (nest, move with descendants) |
+| `apps/desktop/src/shell/nesting/archive.rs` | Archive with the sessions nested under it (menu row and Customize selection bar) |
 | `scripts/ishayu-mac.sh` | macOS build + install of the fork |
 | `FORK.md` | this file |
 
@@ -81,6 +95,9 @@ Upstream files touched (hook lines only):
 | `apps/desktop/src/shell/view/sidebar/customized.rs` | `gather` hides only plain subagents and uses the effective parent; `build_view` stops re-hiding nested rows; project headers and footers become drop targets |
 | `apps/desktop/src/shell/view/sidebar/rows.rs` | Customize session rows become drag sources |
 | `apps/desktop/src/shell/view/sidebar/list_stamp.rs` | the sidebar stamp hashes `nest` |
+| `apps/desktop/src/session/inbox/archive.rs` | `archive_session_as`'s guard moves in front of `archive_any_session` (its old body) and lets detached/user-nested subagents and ⇧⌘Z through; `inbox_file` files all but plain subagents |
+| `apps/desktop/src/shell/view/sidebar/selection/actions.rs` | the selection bar's Archive goes through `nesting::archive::selected`; Unarchive takes all but plain subagents |
+| `apps/desktop/src/shell/view/sidebar/customized.rs` | (also) every Customize row is archivable in multi-select |
 | `apps/desktop/src/session/events/mod.rs` | applies `session.metadata.updated` |
 | `apps/desktop/src/session/events/incoming.rs` | a re-read session whose `nest` changed counts as changed |
 

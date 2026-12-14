@@ -28,7 +28,7 @@ pub(crate) fn archive_selected(s: &mut App, tx: &mut Tx) {
             continue;
         }
         let id = target.session_id;
-        crate::servers::runtime::with_server(s, &target.server, |s| s.archive_session(&id, tx));
+        crate::servers::runtime::with_server(s, &target.server, |s| crate::shell::nesting::archive::selected(s, &id, tx)); // ishayu: nesting
     }
 }
 
@@ -50,7 +50,7 @@ pub(crate) fn unarchive_selected(s: &mut App, tx: &mut Tx) {
         crate::servers::runtime::with_server(s, &target.server, |s| {
             if s.session(&id)
                 .or_else(|| s.inbox_archived().iter().find(|a| a.id == id))
-                .is_none_or(|i| i.parent.is_none() && i.is_archived())
+                .is_none_or(|i| !i.plain_subagent() && i.is_archived()) // ishayu: nesting
             {
                 s.unarchive_session(&id);
             }

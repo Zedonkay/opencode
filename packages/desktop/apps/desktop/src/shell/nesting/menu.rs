@@ -5,6 +5,7 @@
 //! - While nested: Switch to quiet (or wake), Detach to top level
 //! - A subagent: Detach to top level; a detached one: Re-attach to parent
 //! - Move to project ▸ (the server's other projects)
+//! - Archive (with every session nested under it; a subagent too)
 //!
 //! Only for sessions on the server the window works against, whose list it holds.
 
@@ -26,6 +27,7 @@ const MODE: &str = "ishayu-nest-mode";
 const DETACH: &str = "ishayu-nest-detach";
 const REATTACH: &str = "ishayu-nest-reattach";
 const MOVE: &str = "ishayu-move:";
+const ARCHIVE: &str = "ishayu-archive";
 
 /// The session `t` names, when the window holds its server's list.
 fn session<'a>(s: &'a App, t: &Target) -> Option<&'a SessionInfo> {
@@ -87,11 +89,14 @@ pub(crate) fn lines(s: &App, t: &Target) -> Vec<Line> {
         let menu = projects.iter().fold(Menu::new("Move to project"), |m, p| m.item(Item::new(format!("{MOVE}{}", p.id), short(p.name.clone()))));
         out.push(Line::Sub { id: "ishayu-move".into(), title: "Move to project".into(), menu });
     }
+    if !info.is_archived() {
+        out.push(Line::Extra(Item::new(ARCHIVE, "Archive")));
+    }
     out
 }
 
 /// Runs a row [`lines`] added; `false` for another id.
-pub(crate) fn run(s: &mut App, t: &Target, id: &str, _tx: &mut Tx) -> bool {
+pub(crate) fn run(s: &mut App, t: &Target, id: &str, tx: &mut Tx) -> bool {
     if !id.starts_with("ishayu-") {
         return false;
     }
@@ -114,6 +119,8 @@ pub(crate) fn run(s: &mut App, t: &Target, id: &str, _tx: &mut Tx) -> bool {
         super::ops::set_nest(s, &sid, next);
     } else if id == REATTACH {
         super::ops::set_nest(s, &sid, None);
+    } else if id == ARCHIVE {
+        super::archive::tree(s, &sid, tx);
     } else if let Some(project) = id.strip_prefix(MOVE)
         && let Some(p) = rune::Tracked::untracked(&s.projects).iter().find(|p| p.id == project)
     {
