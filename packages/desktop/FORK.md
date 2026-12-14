@@ -1,0 +1,152 @@
+# ishayu fork of OpenCode (Rune)
+
+Branch `ishayu` of the user's fork of `anomalyco/opencode`. It adds Claude Code-style session
+nesting and moving sessions between projects to the desktop app's **Customize** sidebar
+(Settings › Experimental › Sidebar organize: Customize). The server half (what a nested session
+*does*: updates to its parent) is the `session-nesting` server plugin in the user's agents repo
+(`plugins/session-nesting`, documented in its `docs/session-nesting.md`).
+
+Upstream `dev` is merged into `ishayu` regularly, so the fork keeps its code in new files and
+touches upstream files only with small hook lines marked `// ishayu: nesting`
+(`git grep -n "ishayu: nesting"` lists them all).
+
+## What it adds
+
+- **Nesting.** Right-click a session row or an open tab (Customize; the rows show in every session menu
+  that has a Delete row):
+  - **Nest under ▸** the 15 most recently active sessions of the same project (not archived, not
+    plain subagents, never itself or a session nested under it) **▸ Wake parent on each turn** or
+    **Quiet (parent reads it next turn)**.
+  - While nested: **Switch to quiet / Switch to wake**, **Detach to top level**.
+  - A subagent: **Detach to top level**. A detached subagent: **Re-attach to parent**.
+  - The sidebar shows a session under its effective parent, indented like a subagent, and keeps a
+    user-nested session visible when View options › Show subagents is off (only real, non-detached
+    subagents follow that setting). A user-chosen parent that is not listed, archived or now in
+    another project shows the session at the top level instead.
+- **Moving between projects.** Drag a session row onto another project's section (its header or
+  its rows): the section lights up and the drop moves the session, and every session nested under
+  it, to that project's folder (`POST /api/session/:id/move`). Same server only (the window's).
+  **Move to project ▸** in the right-click menu does the same for rows *and* open tabs.
+  Open tabs are not dragged across sections: their drag belongs to the tab strip, which keeps a tab
+  between its section's header and footer (`view::tab_strip::grouped_strip`); changing that would
+  mean editing the strip's drag machine upstream.
+
+## Metadata contract (shared with the server plugin)
+
+```
+metadata.nest = { "parent": "<sessionID>", "mode": "wake" | "quiet" }   nested by the user
+metadata.nest = { "detached": true }                                   subagent shown at the top level
+```
+
+Effective display parent = `nest.parent` if set; else none if `nest.detached`; else the server's
+`parentID`. A missing or unknown `mode` is `wake` (as the plugin reads it). A metadata update
+replaces the whole object, so the app reads the session's current metadata, changes only `nest`
+and writes it back (`Server::set_nest`). Detach writes `{"detached": true}` for a session with a
+server parent and removes `nest` otherwise; Re-attach removes `nest`.
+
+Design note: `SessionInfo::parent` stays the server's `parentID`. The rest of the app reads it as
+"is a subagent" (archive and its cascades, delete, notifications, sounds, inbox, cost roll-ups, the
+composer's agent picker, title generation, recent-list pruning), so only the Customize sidebar uses
+the effective parent (`SessionInfo::display_parent`, `shell::nesting::shown_parent`). `nest` lives
+in the boxed `SessionRare` (no cost for sessions without one) and is parsed by both session
+decoders; `session.metadata.updated` events and session re-reads keep it current, and the sidebar
+stamp hashes it so a change redraws the sidebar.
+
+## Files
+
+New (all the logic):
+
+| File | What |
+| --- | --- |
+| `crates/opencode-kit/src/model/nest.rs` | `Nest`/`NestMode`, parsing (`Value` and streaming), `SessionInfo::{nest, set_nest, display_parent, plain_subagent, detached_nest}`, `descendants`, `would_cycle`, `candidates`, read-modify-write `Server::set_nest`, unit tests |
+| `apps/desktop/src/shell/nesting/mod.rs` | effective parent for the sidebar, stamp hashing, `session.metadata.updated` |
+| `apps/desktop/src/shell/nesting/menu.rs` | the right-click rows and what they run |
+| `apps/desktop/src/shell/nesting/drag.rs` | row drag source, project-section drop targets and their highlight state machine |
+| `apps/desktop/src/shell/nesting/ops.rs` | the server writes (nest, move with descendants) |
+| `scripts/ishayu-mac.sh` | macOS build + install of the fork |
+| `FORK.md` | this file |
+
+Upstream files touched (hook lines only):
+
+| File | Why |
+| --- | --- |
+| `crates/opencode-kit/src/model/mod.rs` | declares `pub mod nest` |
+| `crates/opencode-kit/src/model/session.rs` | `SessionRare.nest` field, `is_empty`/`pack` include it, size lock 32 → 40 B |
+| `crates/opencode-kit/src/model/parse/mod.rs` | `parse_session` reads `metadata.nest` |
+| `crates/opencode-kit/src/model/parse/session_wire.rs` | streaming decoder reads `metadata.nest` instead of skipping `metadata` |
+| `features/session-menu/src/host.rs` | `fork_menu_extra` / `run_fork_menu_extra` host extension points (default: none) |
+| `features/session-menu/src/lib.rs` | inserts the extra rows before Delete for rows and tabs, and runs them |
+| `apps/desktop/src/session/menu.rs` | the App host implements the two extension points |
+| `apps/desktop/src/shell/mod.rs` | declares `mod nesting` |
+| `apps/desktop/src/shell/view/sidebar/customized.rs` | `gather` hides only plain subagents and uses the effective parent; `build_view` stops re-hiding nested rows; project headers and footers become drop targets |
+| `apps/desktop/src/shell/view/sidebar/rows.rs` | Customize session rows become drag sources |
+| `apps/desktop/src/shell/view/sidebar/list_stamp.rs` | the sidebar stamp hashes `nest` |
+| `apps/desktop/src/session/events/mod.rs` | applies `session.metadata.updated` |
+| `apps/desktop/src/session/events/incoming.rs` | a re-read session whose `nest` changed counts as changed |
+
+Known guardrail difference: `scripts/arch-check.sh` (rule 7, no tests) flags the `#[cfg(test)]`
+module in `model/nest.rs`; the fork keeps those unit tests on purpose
+(`cargo test -p opencode-kit --lib nest`). Delete the module if you need a clean guardrail run.
+Strings in the new menu rows and toasts are plain English, not `opencode_i18n` keys.
+
+## Build channel (why the fork must set one)
+
+`OPENCODE_RUNE_BUILD_CHANNEL` is compiled in (`option_env!`). Unset, the app reports channel
+`local` (`surfaces/updater.rs` `build_channel`), which unlocks the dev-only experiments: Sidebar
+organize Recent and Consolidated (`features/settings/src/prefs.rs` `Organize::options`) and New
+navigation (`features/settings/src/new_navigation.rs` `available`) appear for `local`, `dev` and
+`pr-*`. A build with `OPENCODE_RUNE_BUILD_CHANNEL=stable` (or `beta`) offers only List and
+Customize, as the user's installed release does. The channel also picks:
+
+- the data folder: `stable` → `~/Library/Application Support/rune-opencode.stable` (the official
+  stable app's, so the fork opens with your settings, servers and tabs), `beta` →
+  `rune-opencode.beta`, anything else → `rune-opencode` (dev's); a debug build always uses
+  `rune-opencode.debug`;
+- the updater's bundle id (`features/updater/src/config.rs` `TEAM_BUNDLE_ID`): stable →
+  `ai.opencode.desktop`. The macOS updater only runs in an app whose bundle id matches it
+  (`rune-update` `MacPlatform::from_bundle`), so a fork with its own bundle id never updates itself.
+
+## Building for macOS (Apple Silicon)
+
+Install once:
+
+1. Xcode Command Line Tools: `xcode-select --install` (clang, git, python3).
+2. Rust via rustup: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`, then open a
+   new shell. `rust-toolchain.toml` makes rustup fetch the pinned toolchain (1.99.1) on first build.
+3. Network access on the first build: Cargo fetches Rune from GitHub and the terminal crate
+   downloads its own Zig to build Ghostty's VT library.
+
+Build and install:
+
+```sh
+git clone <your fork> opencode && cd opencode && git checkout ishayu   # or: git pull
+packages/desktop/scripts/ishayu-mac.sh                    # release-quick profile
+PROFILE=release packages/desktop/scripts/ishayu-mac.sh    # fully optimised, much slower
+```
+
+The script builds with `OPENCODE_RUNE_BUILD_CHANNEL=stable`,
+`OPENCODE_RUNE_BUNDLE_ID=ai.opencode.desktop.ishayu` and `OPENCODE_RUNE_APP_NAME="OpenCode Fork"`
+(override any of them in the environment), then installs `~/Applications/OpenCode Fork.app`
+(ad-hoc signed, dev icon) through `apps/desktop/scripts/bundle.sh` and opens it.
+
+Coexisting with the official app:
+
+- The official `OpenCode.app` stays installed and keeps auto-updating itself; its updater never
+  touches `OpenCode Fork.app`, and the fork has no updater (rebuild to update it).
+- Both use the same data folder (`rune-opencode.stable`), and the app runs one process per data
+  folder, so run one at a time: quit OpenCode before opening OpenCode Fork, and the other way
+  round. To run both at once, build with `OPENCODE_RUNE_BUILD_CHANNEL=beta` (its own folder,
+  settings start fresh; pick Sidebar organize › Customize again). If your installed app is the beta
+  channel (`ls ~/Library/Application\ Support | grep rune-opencode`), use `beta` to share its folder.
+- Both talk to the same OpenCode server. The fork doesn't bundle `opencode-cli`; it uses the
+  configured or remote server, or the `opencode` on your PATH, like a local dev build.
+- To go back, quit the fork and drag `~/Applications/OpenCode Fork.app` to the Trash.
+
+## Checks
+
+```sh
+cd packages/desktop
+cargo check -p opencode-desktop
+cargo clippy -p opencode-desktop -p opencode-kit -p opencode-feature-session-menu
+cargo test -p opencode-kit --lib nest
+```
