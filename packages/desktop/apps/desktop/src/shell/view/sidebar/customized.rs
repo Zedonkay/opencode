@@ -177,15 +177,39 @@ fn build_view(s: &App, server_count: usize) -> (Vec<Row>, Vec<Item<'_>>, Vec<Gro
     (rows, items, groups)
 }
 
+/// ishayu: nesting. A listed parent's subagents fold under it. `customize.collapsed` keeps the
+/// parents shown open as `nest:<row key>` → false; a missing key is folded, so a new parent
+/// starts shut and folding drops its entry.
+fn fold_key(row: &str) -> String {
+    format!("nest:{row}")
+}
+
+fn folded(s: &App, row: &Row) -> bool {
+    !row.open && s.project_state.customize.collapsed.get(&fold_key(&row.key)).copied().unwrap_or(true)
+}
+
+/// ishayu: nesting. Whether a folded parent above row `i` hides it. The current session and the
+/// rows on the way to it always show.
+fn hidden(s: &App, rows: &[Row], by_key: &HashMap<&str, usize>, i: usize) -> bool {
+    let ups = |mut j: usize| {
+        std::iter::from_fn(move || {
+            j = *by_key.get(rows[j].parent.as_deref()?)?;
+            Some(j)
+        })
+        .take(rows.len())
+    };
+    ups(i).any(|a| folded(s, &rows[a])) && !rows.iter().enumerate().any(|(k, r)| r.active && (k == i || ups(k).any(|a| a == i)))
+}
+
 /// Row indices under a section's open tabs (their subagents), in rendered order.
-fn tab_child_indices(rows: &[Row], items: &[Item<'_>], by_key: &HashMap<&str, usize>, plan: &Plan) -> Vec<usize> {
+fn tab_child_indices(s: &App, rows: &[Row], items: &[Item<'_>], by_key: &HashMap<&str, usize>, plan: &Plan) -> Vec<usize> {
     let Some(Footer::Group(g)) = plan.footer else { return vec![] };
     g.rows
         .iter()
         .copied()
         .filter(|&i| {
             let (top, _) = anchor(rows, by_key, i);
-            top != i && rows[top].open && items[i].session.is_some()
+            top != i && rows[top].open && items[i].session.is_some() && !hidden(s, rows, by_key, i) // ishayu: nesting
         })
         .collect()
 }
@@ -201,7 +225,7 @@ fn footer_indices(s: &App, rows: &[Row], items: &[Item<'_>], by_key: &HashMap<&s
     let indices: Vec<usize> = footer
         .iter()
         .copied()
-        .filter(|&i| shown.contains(&anchor(rows, by_key, i).0) && items[i].session.is_some())
+        .filter(|&i| shown.contains(&anchor(rows, by_key, i).0) && items[i].session.is_some() && !hidden(s, rows, by_key, i)) // ishayu: nesting
         .collect();
     (indices, limit, step, top.len() > limit)
 }
@@ -252,7 +276,7 @@ pub(super) fn visible_entries(s: &App) -> Vec<VisibleEntry> {
             }
         }
         if !plan.tabs.is_empty() {
-            for i in tab_child_indices(&rows, &items, &by_key, plan) {
+            for i in tab_child_indices(s, &rows, &items, &by_key, plan) {
                 push_row(&mut out, i);
             }
         }
@@ -286,7 +310,7 @@ pub(crate) fn visible_uids(s: &App) -> Vec<String> {
             }
         }
         if !plan.tabs.is_empty() {
-            for i in tab_child_indices(&rows, &items, &by_key, plan) {
+            for i in tab_child_indices(s, &rows, &items, &by_key, plan) {
                 if let Some(info) = items[i].session {
                     out.push(crate::tabs::session_uid(&items[i].server, &info.id));
                 }
@@ -320,7 +344,14 @@ pub(crate) fn customized(s: &App, p: &Pal) -> El {
     let listed: Vec<usize> = groups.iter().flat_map(|g| g.children.iter().flatten().chain(std::iter::once(g))).flat_map(|g| g.rows.iter().copied()).collect();
     let by_key: HashMap<&str, usize> = listed.iter().map(|&i| (rows[i].key.as_str(), i)).collect();
     let group_of: HashMap<usize, &Group> = groups.iter().flat_map(|g| g.children.iter().flatten().chain(std::iter::once(g))).flat_map(|g| g.rows.iter().map(move |&i| (i, g))).collect();
-    let ctx = Ctx { s, p, rows: &rows, items: &items, by_key: &by_key, group_of: &group_of, visible_servers: servers.len() };
+    // ishayu: nesting. How many listed subagents each parent has, for its chevron.
+    let mut kids: HashMap<usize, usize> = HashMap::new();
+    for &i in &listed {
+        if let Some(&parent) = rows[i].parent.as_deref().and_then(|k| by_key.get(k)) {
+            *kids.entry(parent).or_default() += 1;
+        }
+    }
+    let ctx = Ctx { s, p, rows: &rows, items: &items, by_key: &by_key, group_of: &group_of, visible_servers: servers.len(), kids: &kids };
 
     let mut list = col().key("customize-sections").w_full().pt(4.0).child(ctx.sections(&plans(&rows, &items, &groups)));
     let filtered = st.filters.count() > 0;
@@ -399,6 +430,7 @@ struct Ctx<'a, 'g> {
     by_key: &'a HashMap<&'a str, usize>,
     group_of: &'a HashMap<usize, &'g Group>,
     visible_servers: usize,
+    kids: &'a HashMap<usize, usize>, // ishayu: nesting
 }
 
 impl Ctx<'_, '_> {
@@ -480,7 +512,7 @@ impl Ctx<'_, '_> {
 
     /// The sessions under each open tab in the section: its subagents (`tabFooter`), after them.
     fn tab_children(&self, plan: &Plan) -> Vec<El> {
-        tab_child_indices(self.rows, self.items, self.by_key, plan)
+        tab_child_indices(self.s, self.rows, self.items, self.by_key, plan)
             .into_iter()
             .filter_map(|i| self.session(i, false))
             .collect()
@@ -532,6 +564,7 @@ impl Ctx<'_, '_> {
         // Rows outside a project group carry their project's avatar; subagents follow their parent.
         let project = it.project.filter(|_| group.is_none_or(|g| g.kind != Kind::Project) && row.parent.is_none());
         let depth = if flat { 0 } else { anchor(self.rows, self.by_key, i).1 };
-        Some(session_row(self.s, self.p, format!("cz-row-{}", row.key), SessionRow { server: &it.server, session: info, active: row.active, open_tab: false, label, depth, project, selection_key: Some(format!("row:{}", row.key)) }))
+        let fold = (!flat && !row.open).then(|| self.kids.get(&i)).flatten().map(|&n| (fold_key(&row.key), !folded(self.s, row), n)); // ishayu: nesting
+        Some(session_row(self.s, self.p, format!("cz-row-{}", row.key), SessionRow { server: &it.server, session: info, active: row.active, open_tab: false, label, depth, project, selection_key: Some(format!("row:{}", row.key)), fold }))
     }
 }

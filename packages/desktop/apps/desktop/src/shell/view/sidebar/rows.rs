@@ -17,6 +17,8 @@ pub(super) const HEADER: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracki
 const LABEL: TextStyle = TextStyle::new(11.0, 400.0).lh(16.0);
 /// A ghost-muted Button's label.
 const BUTTON: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
+/// ishayu: nesting. A parent row's chevron turn (as the Servers header's `TURN`).
+const FOLD_TURN: Spring = Spring::new(0.15, 0.0);
 
 /// What a session row shows (`ProjectSessionRow`'s props).
 pub(super) struct SessionRow<'a> {
@@ -32,13 +34,16 @@ pub(super) struct SessionRow<'a> {
     pub project: Option<&'a model::Project>,
     /// Multi-select key override (`ProjectSessionRow`'s `selectionKey`).
     pub selection_key: Option<String>,
+    /// ishayu: nesting. A parent's disclosure: its `customize.collapsed` key, whether its
+    /// subagents show, and how many there are.
+    pub fold: Option<(String, bool, usize)>,
 }
 
 /// `ProjectSessionRow`: 28 tall, 32 in (14 more per step), its title in the text colour while
 /// current and faint otherwise, a ring while it works or a status dot while unread or failed;
 /// its menu on a right-click. A press opens it.
 pub(super) fn session_row(s: &App, p: &Pal, key: String, r: SessionRow) -> El {
-    let SessionRow { server, session, active, open_tab, label, depth, project, selection_key } = r;
+    let SessionRow { server, session, active, open_tab, label, depth, project, selection_key, fold } = r;
     let id = session.id.as_str();
     let sel_key = selection_key.unwrap_or_else(|| format!("project:{}\0{id}", server.as_str()));
     let multi_selected = super::selection::is_selected(s, &sel_key);
@@ -64,6 +69,7 @@ pub(super) fn session_row(s: &App, p: &Pal, key: String, r: SessionRow) -> El {
             icons_ver,
             (server.as_str(), id, &*session.title, sel_key.as_str(), label.as_deref(), project_key),
             (active, multi_selected, open_tab, depth, status, muted),
+            &fold,
         )
             .hash(&mut h);
         h.finish()
@@ -108,13 +114,41 @@ pub(super) fn session_row(s: &App, p: &Pal, key: String, r: SessionRow) -> El {
         if let Some(label) = label {
             row = row.child(text(label).key("server").font(LABEL).color(p.faint).shrink().truncate());
         }
+        if let Some((_, false, n)) = &fold { // ishayu: nesting
+            row = row.child(text(n.to_string()).key("folded").font(LABEL).color(p.faint));
+        }
         if let Some(m) = mark {
             row = row.child(el().key("status").size(20.0, 20.0).center().child(m));
         }
         if open_tab {
             row = row.child(el().key("open-tab").label(t!("sidebar.organize.openTab")).pin(Some(8.0), None, None, None).size(16.0, 16.0).center().child(el().size(4.0, 4.0).radius(2.0).fill(p.icon_faint)));
         } else if let Some(proj) = project {
-            row = row.child(el().key("avatar").pin(Some(8.0), None, None, None).size(16.0, 16.0).center().child(crate::icons::badge(s, p, Some(proj), &proj.name)));
+            let avatar = el().key("avatar").pin(Some(8.0), None, None, None).size(16.0, 16.0).center().child(crate::icons::badge(s, p, Some(proj), &proj.name));
+            row = row.child(if fold.is_some() { avatar.group_opacity(1.0, 0.0) } else { avatar }); // ishayu: nesting
+        }
+        if let Some((fold_key, expanded, n)) = fold { // ishayu: nesting
+            // The chevron sits in the indent before the title; over a project avatar it shows on hover.
+            let chevron = rune::row()
+                .key("fold")
+                .role("button")
+                .label(format!("{} ({n})", if expanded { "Hide subagents" } else { "Show subagents" }))
+                .expanded(expanded)
+                .pin(Some(start - 22.0), None, None, None)
+                .size(18.0, 18.0)
+                .center()
+                .radius(4.0)
+                .focus_inset(p)
+                .hover(p.hover)
+                .on_press(move |s: &mut App, _tx: &mut Tx| {
+                    let c = &mut s.project_state.customize.collapsed;
+                    if expanded {
+                        c.remove(&fold_key);
+                    } else {
+                        c.insert(fold_key.clone(), false);
+                    }
+                })
+                .child(icon(&ic::CHEVRON_DOWN, 14.0).color(p.icon_muted).icon_rotation(if expanded { 0.0 } else { -std::f32::consts::FRAC_PI_2 }).mirror_in_rtl().motion(FOLD_TURN));
+            row = row.hover_group().child(if project.is_some() && !open_tab { chevron.group_opacity(0.0, 1.0) } else { chevron });
         }
         if highlighted {
             row = row.fill(p.pressed);

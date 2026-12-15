@@ -23,6 +23,12 @@ touches upstream files only with small hook lines marked `// ishayu: nesting`
     user-nested session visible when View options › Show subagents is off (only real, non-detached
     subagents follow that setting). A user-chosen parent that is not listed, archived or now in
     another project shows the session at the top level instead.
+  - **Folding.** A listed (not open-tab) row with sessions shown under it gets a chevron in its
+    indent (over a project avatar, on hover). Parents start folded: their subagents hide and the
+    row counts them. The chevron unfolds them. Open parents are kept in `customize.collapsed` as
+    `nest:<row key>` → `false`, and folding removes the entry. The current session and the rows
+    above it always show. Subagents of an open tab follow their tab and are not folded
+    (`customized::{folded, hidden}`, `rows::session_row`'s `fold`).
 - **Archive, cascading.** **Archive** in the right-click menu of a session row or an open tab (any
   non-archived session on the window's server, subagents included), and the Customize selection
   bar's Archive (which can now select subagents), archive the session and every session shown
