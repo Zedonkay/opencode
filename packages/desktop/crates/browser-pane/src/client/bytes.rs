@@ -258,6 +258,26 @@ impl BrowserHost {
                 total = total.saturating_add(engine_msg_heap_bytes(msg));
             }
         }
+        #[cfg(feature = "engine")]
+        if let Ok(guard) = self.cpu_slots.try_lock()
+            && let Some(slots) = guard.as_ref()
+        {
+            total = total.saturating_add(slots.estimated_bytes());
+        }
         total
+    }
+
+    /// Current capacity in bytes of active engine RX line scratch buffers (`raw_buf` on
+    /// Windows/macOS, excluding the fixed 256 KiB `BufReader`; `FdLines::buf` on Linux).
+    /// Reported disjointly from [`Self::estimated_bytes`].
+    pub fn rx_buf_bytes(&self) -> usize {
+        #[cfg(feature = "engine")]
+        {
+            crate::transport::rx_buf_bytes()
+        }
+        #[cfg(not(feature = "engine"))]
+        {
+            0
+        }
     }
 }

@@ -1,15 +1,14 @@
-//! ishayu fork: nesting sessions under other sessions and moving them between projects from the
-//! Customize sidebar (`packages/desktop/FORK.md`). The data is the session's `metadata.nest`
+//! ishayu fork: nesting sessions under other sessions and moving them between projects
+//! (`packages/desktop/FORK.md`). The data is the session's `metadata.nest`
 //! (`opencode_kit::model::nest`, shared with the `session-nesting` server plugin); this is the
-//! app half: the parent the sidebar shows, the right-click rows (`menu`), dragging a session onto
-//! another project (`drag`), the server writes behind both (`ops`), archiving a session with the
-//! sessions nested under it (`archive`) and closing a session tab archiving it (`close`).
+//! app half: the parent the sidebar shows (`nav_parent`), the right-click rows (`menu`), the
+//! server writes behind them (`ops`), archiving a session with the sessions nested under it
+//! (`archive`) and closing a session tab archiving it (`close`).
 //!
 //! Upstream files reach in here only through lines marked `// ishayu: nesting` (or `// ishayu: close archives`).
 
 pub(crate) mod archive;
 pub(crate) mod close;
-pub(crate) mod drag;
 pub(crate) mod menu;
 mod ops;
 
@@ -17,20 +16,33 @@ use std::hash::{Hash, Hasher};
 
 use opencode_kit::model::SessionInfo;
 use opencode_kit::model::nest::Nest;
+use opencode_kit::model::OptParentId;
 use serde_json::Value;
 
 use crate::App;
 
-/// The parent the Customize sidebar shows `info` under: its [`SessionInfo::display_parent`], or
-/// the top level when the user's chosen parent isn't listed, is archived or now belongs to another
+/// The parent the sidebar shows `info` under: its [`SessionInfo::display_parent`], or the top
+/// level when the user's chosen parent isn't listed, is archived or now belongs to another
 /// project, where the sidebar couldn't show the session under it (the server's own parent keeps
 /// upstream's behaviour).
 pub(crate) fn shown_parent<'a>(s: &App, info: &'a SessionInfo) -> Option<&'a str> {
+    shown_parent_in(info, |id| s.session_untracked(id))
+}
+
+fn shown_parent_in<'a, 'b>(info: &'a SessionInfo, get: impl Fn(&str) -> Option<&'b SessionInfo>) -> Option<&'a str> {
     let parent = info.display_parent()?;
     if info.nest().is_none() {
         return Some(parent);
     }
-    s.session_untracked(parent).is_some_and(|p| !p.is_archived() && p.project == info.project).then_some(parent)
+    get(parent).is_some_and(|p| !p.is_archived() && p.project == info.project).then_some(parent)
+}
+
+/// The navigation list's parent for `info` among one server's `sessions` (`navigation::source`).
+pub(crate) fn nav_parent(info: &SessionInfo, sessions: &[SessionInfo]) -> OptParentId {
+    if info.nest().is_none() {
+        return info.parent.clone();
+    }
+    shown_parent_in(info, |id| sessions.iter().find(|i| i.id.as_str() == id)).into()
 }
 
 /// Asks for the session of every open tab on the window's server that its list doesn't hold. The

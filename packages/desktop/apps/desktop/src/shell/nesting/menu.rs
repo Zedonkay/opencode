@@ -1,5 +1,5 @@
-//! The rows nesting and moving add to a session row's and a tab's right-click menu
-//! (`SessionMenuHost::fork_menu_extra`), before Delete:
+//! The rows nesting and moving add to a session's right-click menu, before Delete: a tab's and a
+//! side tab's (`SessionMenuHost::fork_menu_extra`) and a navigation row's (`nav_menu`):
 //!
 //! - Nest under ▸ (recent sessions of its project) ▸ Wake parent on each turn / Quiet (parent reads it next turn)
 //! - While nested: Switch to quiet (or wake), Detach to top level
@@ -70,12 +70,12 @@ pub(crate) fn lines(s: &App, t: &Target) -> Vec<Line> {
         out.push(Line::Extra(Item::new(format!("{NEST}none"), "Nest under").enabled(false)));
     } else {
         let menu = parents.iter().fold(Menu::new("Nest under"), |m, p| {
-            let how = Menu::new(crate::session_menu::title_of(p))
+            let how = Menu::new(crate::view::title_of(p))
                 .item(Item::new(format!("{NEST}{}:{}", NestMode::Wake.as_str(), p.id), "Wake parent on each turn"))
                 .item(Item::new(format!("{NEST}{}:{}", NestMode::Quiet.as_str(), p.id), "Quiet (parent reads it next turn)"));
-            m.submenu(format!("ishayu-nest-sub:{}", p.id), short(crate::session_menu::title_of(p)), how)
+            m.submenu(format!("ishayu-nest-sub:{}", p.id), short(crate::view::title_of(p)), how)
         });
-        out.push(Line::Sub { id: "ishayu-nest".into(), title: "Nest under".into(), menu });
+        out.push(Line::Sub { id: "ishayu-nest".into(), title: "Nest under".into(), enabled: true, menu });
     }
     match info.nest() {
         Some(Nest::Under { mode, .. }) => {
@@ -95,12 +95,27 @@ pub(crate) fn lines(s: &App, t: &Target) -> Vec<Line> {
         rune::Tracked::untracked(&s.projects).iter().filter(|p| p.id != here && p.id != "global" && !p.directory.is_empty()).collect();
     if !projects.is_empty() {
         let menu = projects.iter().fold(Menu::new("Move to project"), |m, p| m.item(Item::new(format!("{MOVE}{}", p.id), short(p.name.clone()))));
-        out.push(Line::Sub { id: "ishayu-move".into(), title: "Move to project".into(), menu });
+        out.push(Line::Sub { id: "ishayu-move".into(), title: "Move to project".into(), enabled: true, menu });
     }
     if !info.is_archived() {
         out.push(Line::Extra(Item::new(ARCHIVE, "Archive")));
     }
     out
+}
+
+/// The navigation list's row menu (`navigation::row_actions::open_session_menu`) with [`lines`]
+/// between separators.
+pub(crate) fn nav_menu(s: &App, server: &opencode_kit::servers::ServerKey, id: &str, menu: Menu) -> Menu {
+    let extra = lines(s, &Target::on(server, id, Spot::Row));
+    if extra.is_empty() {
+        return menu;
+    }
+    extra.into_iter().fold(menu.separator(), |m, line| match line {
+        Line::Extra(item) => m.item(item),
+        Line::Sub { id, title, enabled, menu: sub } => m.submenu_enabled(id, title, enabled, sub),
+        Line::Item(_) | Line::Sep => m,
+    })
+    .separator()
 }
 
 /// Runs a row [`lines`] added; `false` for another id.

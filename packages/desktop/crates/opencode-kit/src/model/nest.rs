@@ -235,9 +235,9 @@ pub fn with_nest_metadata(metadata: Value, nest: Option<&Nest>) -> Value {
 
 impl Server {
     /// Sets (or clears) `session`'s `metadata.nest`: reads its metadata, changes only `nest`, writes it back.
-    pub fn set_nest(&self, session: &str, nest: Option<&Nest>) -> Result<(), WireError> {
-        let v = self.get(&format!("/api/session/{}", encode_component(session)))?;
+    pub async fn set_nest(&self, session: &str, nest: Option<&Nest>) -> Result<(), WireError> {
+        let v = self.get(&format!("/api/session/{}", encode_component(session))).await?;
         let info = v.get("data").unwrap_or(&v);
-        self.set_metadata(session, with_nest_metadata(info["metadata"].clone(), nest))
+        self.set_metadata(session, with_nest_metadata(info["metadata"].clone(), nest)).await
     }
 }

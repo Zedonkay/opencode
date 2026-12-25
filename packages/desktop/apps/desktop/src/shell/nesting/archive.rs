@@ -1,10 +1,10 @@
-//! Archive from the Customize sidebar: any session, a subagent too, and with it every session
+//! Archive from a session's right-click menu: any session, a subagent too, and with it every session
 //! shown nested under it. Each goes through upstream's archive (`App::archive_any_session`): it
 //! leaves the list and its tab at once, a refusal puts it back, and the toast it joins ("N
 //! sessions archived") and ⌘Z bring the whole group back together (`archive_trail`).
 //!
 //! Plain subagents under the group aren't archived themselves: as upstream's, they leave the list
-//! with their archived parent and come back with it (`customized::gather`).
+//! with their archived parent and come back with it (`navigation::view_model`).
 
 use rune::Tx;
 use rustc_hash::FxHashMap;
@@ -45,16 +45,6 @@ pub(super) fn group(s: &App, id: &str) -> Vec<String> {
 pub(crate) fn tree(s: &mut App, id: &str, tx: &mut Tx) {
     for sid in group(s, id) {
         s.archive_any_session(&sid, By::Person, tx);
-    }
-}
-
-/// The selection bar's Archive for one session: in Customize, which can select subagents, it
-/// takes the session's nested ones too; elsewhere it is upstream's.
-pub(crate) fn selected(s: &mut App, id: &str, tx: &mut Tx) {
-    if s.nav_surface() == crate::tabs::actions::NavSurface::Customize {
-        tree(s, id, tx);
-    } else {
-        s.archive_session(id, tx);
     }
 }
 

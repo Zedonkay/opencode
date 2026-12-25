@@ -224,7 +224,7 @@ impl TextOutput {
             )));
         };
         Ok(match state {
-            StatusState::Running => GenerationStatus::Running { progress: None },
+            StatusState::Running => GenerationStatus::running(),
             StatusState::Completed => GenerationStatus::Completed,
             StatusState::Failed => GenerationStatus::Failed { error: failed() },
             StatusState::Cancelled => GenerationStatus::Cancelled,
@@ -241,7 +241,7 @@ impl TextOutput {
     ) -> AiError {
         match status {
             GenerationStatus::Failed { error } => error,
-            GenerationStatus::Running { .. } => self.job_incomplete(
+            GenerationStatus::Running(_) => self.job_incomplete(
                 JobIncompleteState::Running,
                 job_id,
                 "has not finished; await it before reading the result",
@@ -359,6 +359,11 @@ impl PollContext {
             headers,
             middlewares: self.call_middlewares.clone(),
         })
+    }
+
+    /// The absolute URL of `path` on the route's base URL, for results a provider serves at a path it doesn't return.
+    pub fn url(&self, path: &str) -> Result<String> {
+        build_media_url(&self.base_url, path, &BTreeMap::new())
     }
 
     /// Build a URL asset with expiry derived from `clock.now_ms() + retention`.

@@ -16,8 +16,8 @@ pub(super) fn set_nest(s: &mut App, id: &str, nest: Option<Nest>) {
         s.write_session_meta_at(idx, |i| i.set_nest(local));
     }
     let id = id.to_owned();
-    s.job(move |srv| {
-        let done = srv.set_nest(&id, nest.as_ref());
+    s.job_async(move |srv| async move {
+        let done = srv.set_nest(&id, nest.as_ref()).await;
         Box::new(move |s: &mut App, _tx: &mut Tx| {
             if let Err(e) = done {
                 crate::status_toast::failed_wire(s, "Couldn't change the session's nesting", &e);
@@ -32,10 +32,10 @@ pub(super) fn move_tree(s: &mut App, id: &str, directory: &str, name: &str) {
     let mut ids = vec![id.to_owned()];
     ids.extend(nest::descendants(rune::Tracked::untracked(&s.sessions), id).into_iter().map(str::to_owned));
     let (directory, name) = (directory.to_owned(), name.to_owned());
-    s.job(move |srv| {
+    s.job_async(move |srv| async move {
         let mut failed = None;
         for sid in &ids {
-            if let Err(e) = srv.move_session(sid, &directory) {
+            if let Err(e) = srv.move_session(sid, &directory).await {
                 failed.get_or_insert(e);
             }
         }

@@ -17,7 +17,7 @@ use crate::tabs::{ClosedTab, Tab};
 
 /// Whether closing `tab` archives its session.
 fn archives(s: &mut App, tab: &Tab) -> bool {
-    if !s.settings.close_archives || tab.is_draft() || s.tab_layout() == crate::layout_state::TabLayout::Inbox {
+    if !s.settings.close_archives || tab.is_draft() {
         return false;
     }
     crate::servers::runtime::with_server_no_snap(s, &tab.server, |s| {
